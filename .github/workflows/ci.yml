@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Le projet cible iOS 27.2 : il faut Xcode 27.2 (l'image a 27.1 par défaut).
+  XCODE_APP: /Applications/Xcode_27.2.app
+  DESTINATION: platform=iOS Simulator,name=iPhone 17,OS=27.2
+
+jobs:
+  build-and-test:
+    name: Build et tests (iOS Simulator)
+    runs-on: xcode-27
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Choisir Xcode 27.2
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          xcodebuild -list -project Todo.xcodeproj
+
+      - name: Build pour les tests
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Todo.xcodeproj \
+            -scheme Todo \
+            -destination "$DESTINATION" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Tests
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Todo.xcodeproj \
+            -scheme Todo \
+            -destination "$DESTINATION" \
+            -derivedDataPath DerivedData \
+            -resultBundlePath TestResults.xcresult
+
+      - name: Publier le résultat des tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: TestResults
+          path: TestResults.xcresult
+          retention-days: 7
