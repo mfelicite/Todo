@@ -28,7 +28,7 @@ Todo/
 TodoTests/          même découpage que Todo/
 ├── Models/
 ├── ViewModels/
-└── Views/          logique de vue isolée et testable (SwipeToggleRule)
+└── Views/          logique de vue isolée et testable (SwipeRule)
 Todo.xcodeproj/     configuration du projet Xcode
 ```
 
