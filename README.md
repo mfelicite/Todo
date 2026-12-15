@@ -22,7 +22,8 @@ Todo/
 ├── App/            point d'entrée (TodoApp), création du ModelContainer
 ├── Models/         modèles SwiftData (TodoItem)
 ├── ViewModels/     logique de présentation, @Observable (TodoListViewModel)
-├── Views/          vues SwiftUI, sans logique métier (TodoListView)
+├── Views/          écrans SwiftUI, sans logique métier (TodoListView)
+│   └── Components/ sous-vues réutilisées par les écrans (carte, bandeau, saisie…)
 └── Resources/      Assets.xcassets
 TodoTests/          même découpage que Todo/
 ├── Models/
