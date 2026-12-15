@@ -26,7 +26,8 @@ Todo/
 └── Resources/      Assets.xcassets
 TodoTests/          même découpage que Todo/
 ├── Models/
-└── ViewModels/
+├── ViewModels/
+└── Views/          logique de vue isolée et testable (SwipeToggleRule)
 Todo.xcodeproj/     configuration du projet Xcode
 ```
 

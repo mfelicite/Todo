@@ -254,7 +254,8 @@ private struct SwipeActionsRow<Content: View>: View {
     private var cardOffset: CGFloat { actionWidth + spacing }
 
     @State private var position = ScrollPosition()
-    @State private var offsetX: CGFloat = 0
+    // Part sur la carte : avant la première mesure, la ligne n'est pas « sur l'action ».
+    @State private var offsetX: CGFloat = 92 + 10
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -282,10 +283,20 @@ private struct SwipeActionsRow<Content: View>: View {
         } action: { _, newValue in
             offsetX = newValue
         }
-        .onScrollPhaseChange { _, phase in
-            // Balayage relâché, ligne arrêtée sur l'action de gauche : on valide
-            // puis on ramène la carte.
-            guard phase == .idle, offsetX < cardOffset / 2 else { return }
+        .onAppear {
+            // Une ligne insérée (nouvelle tâche) ne reçoit pas toujours
+            // defaultScrollAnchor : on la place explicitement sur la carte.
+            position.scrollTo(x: cardOffset)
+        }
+        .onScrollPhaseChange { oldPhase, newPhase in
+            // Balayage relâché par l'utilisateur, ligne arrêtée sur l'action
+            // de gauche : on valide puis on ramène la carte.
+            guard SwipeToggleRule.shouldToggle(
+                userWasScrolling: oldPhase == .interacting || oldPhase == .decelerating,
+                isIdle: newPhase == .idle,
+                offset: offsetX,
+                cardOffset: cardOffset
+            ) else { return }
             onToggle()
             Task {
                 try? await Task.sleep(for: .milliseconds(150))
