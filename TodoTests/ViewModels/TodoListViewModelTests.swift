@@ -174,6 +174,16 @@ struct TodoListViewModelTests {
         #expect(viewModel.newTitle.isEmpty)
     }
 
+    @Test("Une nouvelle tâche n'est pas faite")
+    func newItemIsNotDone() throws {
+        viewModel.newTitle = "Arroser les plantes"
+        viewModel.addItem()
+
+        let item = try #require(viewModel.items.first)
+        #expect(item.isDone == false)
+        #expect(viewModel.doneCount == 0)
+    }
+
     @Test("addItem referme la saisie")
     func addItemEndsComposing() throws {
         viewModel.startComposing()
