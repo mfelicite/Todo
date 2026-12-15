@@ -1,0 +1,150 @@
+//
+//  TodoListViewModelTests.swift
+//  TodoTests
+//
+
+import Foundation
+import SwiftData
+import Testing
+@testable import Todo
+
+@MainActor
+struct TodoListViewModelTests {
+
+    // Le ViewModel n'utilise que `container.mainContext`, qui ne retient pas son
+    // conteneur : on garde donc le conteneur en propriété pour toute la durée du test.
+    // Swift Testing crée une nouvelle instance (donc une base vide) par test.
+    let container: ModelContainer
+    let viewModel: TodoListViewModel
+
+    init() throws {
+        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
+        container = try ModelContainer(for: TodoItem.self, configurations: configuration)
+        viewModel = TodoListViewModel(modelContext: container.mainContext)
+    }
+
+    /// Insère des tâches avec des dates explicites (évite les égalités de createdAt).
+    private func seed(_ titles: [String]) throws {
+        let base = Date(timeIntervalSince1970: 0)
+        for (offset, title) in titles.enumerated() {
+            container.mainContext.insert(
+                TodoItem(title: title, createdAt: base.addingTimeInterval(Double(offset)))
+            )
+        }
+        try container.mainContext.save()
+    }
+
+    @Test("La liste est vide au départ")
+    func startsEmpty() throws {
+        #expect(viewModel.items.isEmpty)
+        #expect(viewModel.newTitle.isEmpty)
+        #expect(viewModel.canAddItem == false)
+    }
+
+    @Test("canAddItem ignore les espaces", arguments: [
+        ("", false),
+        ("   ", false),
+        ("\n\t ", false),
+        ("Pain", true),
+        ("  Pain  ", true),
+    ])
+    func canAddItem(title: String, expected: Bool) throws {
+        viewModel.newTitle = title
+        #expect(viewModel.canAddItem == expected)
+    }
+
+    @Test("addItem insère le titre nettoyé et vide le champ")
+    func addItemTrimsAndClears() throws {
+        viewModel.newTitle = "  Acheter du pain \n"
+        viewModel.addItem()
+
+        #expect(viewModel.items.map(\.title) == ["Acheter du pain"])
+        #expect(viewModel.items.first?.isDone == false)
+        #expect(viewModel.newTitle.isEmpty)
+    }
+
+    @Test("addItem ne fait rien si le titre est vide")
+    func addItemIgnoresBlankTitle() throws {
+        viewModel.newTitle = "   "
+        viewModel.addItem()
+
+        #expect(viewModel.items.isEmpty)
+        #expect(viewModel.newTitle == "   ")
+    }
+
+    @Test("addItem persiste dans SwiftData")
+    func addItemPersists() throws {
+        viewModel.newTitle = "Appeler le garage"
+        viewModel.addItem()
+
+        let stored = try container.mainContext.fetch(FetchDescriptor<TodoItem>())
+        #expect(stored.map(\.title) == ["Appeler le garage"])
+    }
+
+    @Test("Les tâches sont triées de la plus récente à la plus ancienne")
+    func itemsSortedNewestFirst() throws {
+        try seed(["Ancienne", "Moyenne", "Récente"])
+        viewModel.fetchItems()
+
+        #expect(viewModel.items.map(\.title) == ["Récente", "Moyenne", "Ancienne"])
+    }
+
+    @Test("Le ViewModel charge les tâches existantes à l'init")
+    func initFetchesExistingItems() throws {
+        try seed(["Déjà là"])
+
+        let freshViewModel = TodoListViewModel(modelContext: container.mainContext)
+        #expect(freshViewModel.items.map(\.title) == ["Déjà là"])
+    }
+
+    @Test("toggle alterne isDone et persiste")
+    func toggleFlipsDone() throws {
+        try seed(["Lire"])
+        viewModel.fetchItems()
+        let item = try #require(viewModel.items.first)
+
+        viewModel.toggle(item)
+        #expect(item.isDone == true)
+        let done = try container.mainContext.fetch(
+            FetchDescriptor<TodoItem>(predicate: #Predicate { $0.isDone })
+        )
+        #expect(done.count == 1)
+
+        viewModel.toggle(item)
+        #expect(item.isDone == false)
+    }
+
+    @Test("deleteItems supprime aux positions de items")
+    func deleteItemsAtOffsets() throws {
+        try seed(["A", "B", "C"])
+        viewModel.fetchItems()
+        // Ordre affiché : C, B, A
+
+        viewModel.deleteItems(at: IndexSet([0, 2]))
+
+        #expect(viewModel.items.map(\.title) == ["B"])
+        let stored = try container.mainContext.fetch(FetchDescriptor<TodoItem>())
+        #expect(stored.map(\.title) == ["B"])
+    }
+
+    @Test("deleteItems ignore les indices hors bornes")
+    func deleteItemsIgnoresOutOfBounds() throws {
+        try seed(["A", "B"])
+        viewModel.fetchItems()
+
+        viewModel.deleteItems(at: IndexSet([5]))
+
+        #expect(viewModel.items.map(\.title) == ["B", "A"])
+    }
+
+    @Test("delete supprime la tâche donnée")
+    func deleteSingleItem() throws {
+        try seed(["Garder", "Supprimer"])
+        viewModel.fetchItems()
+        let target = try #require(viewModel.items.first { $0.title == "Supprimer" })
+
+        viewModel.delete(target)
+
+        #expect(viewModel.items.map(\.title) == ["Garder"])
+    }
+}
