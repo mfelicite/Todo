@@ -12,6 +12,7 @@ import SwiftData
 struct TodoApp: App {
     private let container: ModelContainer
     @State private var viewModel: TodoListViewModel
+    @State private var splash = SplashViewModel()
 
     init() {
         do {
@@ -24,7 +25,7 @@ struct TodoApp: App {
 
     var body: some Scene {
         WindowGroup {
-            TodoListView(viewModel: viewModel)
+            RootView(todoList: viewModel, splash: splash)
         }
         .modelContainer(container)
     }
