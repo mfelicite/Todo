@@ -1,5 +1,5 @@
 //
-//  ContentView.swift
+//  TodoListView.swift
 //  Todo
 //
 //  Created by Matthieu on 15/12/2026.
@@ -8,7 +8,7 @@
 import SwiftUI
 import SwiftData
 
-struct ContentView: View {
+struct TodoListView: View {
     @Bindable var viewModel: TodoListViewModel
     @FocusState private var isFieldFocused: Bool
 
@@ -82,6 +82,6 @@ private struct TodoRow: View {
         for: TodoItem.self,
         configurations: ModelConfiguration(isStoredInMemoryOnly: true)
     )
-    ContentView(viewModel: TodoListViewModel(modelContext: container.mainContext))
+    TodoListView(viewModel: TodoListViewModel(modelContext: container.mainContext))
         .modelContainer(container)
 }
