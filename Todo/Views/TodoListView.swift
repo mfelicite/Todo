@@ -30,7 +30,9 @@ struct TodoListView: View {
                 }
 
                 ForEach(viewModel.items) { item in
-                    SwipeToDeleteRow {
+                    SwipeActionsRow(isDone: item.isDone) {
+                        withAnimation(.snappy) { viewModel.toggle(item) }
+                    } onDelete: {
                         withAnimation(.snappy) { viewModel.delete(item) }
                     } content: {
                         TodoCard(item: item) {
@@ -234,33 +236,35 @@ private struct CheckBox: View {
     }
 }
 
-/// Ligne qui se balaie vers la gauche pour révéler un bouton Supprimer
-/// de la même forme que la carte (mêmes coins, même hauteur).
+/// Ligne balayable, avec des actions de la même forme que la carte
+/// (mêmes coins, même hauteur) :
+/// - vers la droite, la tâche est validée (ou rétablie) dès qu'on relâche ;
+/// - vers la gauche, un bouton Supprimer apparaît et attend un appui.
 /// Le balayage passe par un ScrollView horizontal : UIKit sépare lui-même
 /// le geste horizontal du défilement vertical de la liste.
-private struct SwipeToDeleteRow<Content: View>: View {
+private struct SwipeActionsRow<Content: View>: View {
+    let isDone: Bool
+    let onToggle: () -> Void
     let onDelete: () -> Void
     @ViewBuilder let content: Content
 
+    private let actionWidth: CGFloat = 92
+    private let spacing: CGFloat = 10
+    /// Décalage horizontal où la carte remplit la ligne.
+    private var cardOffset: CGFloat { actionWidth + spacing }
+
+    @State private var position = ScrollPosition()
+    @State private var offsetX: CGFloat = 0
+
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 10) {
+            HStack(spacing: spacing) {
+                toggleAction
+
                 content
                     .containerRelativeFrame(.horizontal)
 
-                Button(role: .destructive, action: onDelete) {
-                    VStack(spacing: 4) {
-                        Image(systemName: "trash")
-                            .font(.system(size: 18, weight: .semibold))
-                        Text("Supprimer")
-                            .font(.caption.weight(.semibold))
-                    }
-                    .foregroundStyle(.white)
-                    .frame(width: 92)
-                    .frame(maxHeight: .infinity)
-                    .background(Color.danger, in: .rect(cornerRadius: 18))
-                }
-                .buttonStyle(.plain)
+                deleteAction
             }
             // Toutes les cellules prennent la hauteur de la carte.
             .fixedSize(horizontal: false, vertical: true)
@@ -270,7 +274,55 @@ private struct SwipeToDeleteRow<Content: View>: View {
         }
         .scrollIndicators(.hidden)
         .scrollTargetBehavior(.viewAligned)
+        .scrollPosition($position)
+        // Les deux actions ont la même largeur : centrer revient à montrer la carte.
+        .defaultScrollAnchor(.center)
+        .onScrollGeometryChange(for: CGFloat.self) { geometry in
+            geometry.contentOffset.x
+        } action: { _, newValue in
+            offsetX = newValue
+        }
+        .onScrollPhaseChange { _, phase in
+            // Balayage relâché, ligne arrêtée sur l'action de gauche : on valide
+            // puis on ramène la carte.
+            guard phase == .idle, offsetX < cardOffset / 2 else { return }
+            onToggle()
+            Task {
+                try? await Task.sleep(for: .milliseconds(150))
+                withAnimation(.snappy) { position.scrollTo(x: cardOffset) }
+            }
+        }
         .accessibilityAction(named: "Supprimer", onDelete)
+    }
+
+    private var toggleAction: some View {
+        VStack(spacing: 4) {
+            Image(systemName: isDone ? "arrow.uturn.backward" : "checkmark")
+                .font(.system(size: 18, weight: .bold))
+            Text(isDone ? "Rétablir" : "Terminer")
+                .font(.caption.weight(.semibold))
+        }
+        .foregroundStyle(Color.onAccent)
+        .frame(width: actionWidth)
+        .frame(maxHeight: .infinity)
+        .background(Color.accentColor, in: .rect(cornerRadius: 18))
+        .accessibilityHidden(true)
+    }
+
+    private var deleteAction: some View {
+        Button(role: .destructive, action: onDelete) {
+            VStack(spacing: 4) {
+                Image(systemName: "trash")
+                    .font(.system(size: 18, weight: .semibold))
+                Text("Supprimer")
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(.white)
+            .frame(width: actionWidth)
+            .frame(maxHeight: .infinity)
+            .background(Color.danger, in: .rect(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
     }
 }
 
