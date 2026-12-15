@@ -16,42 +16,38 @@ struct TodoListView: View {
     @FocusState private var isFieldFocused: Bool
 
     var body: some View {
-        ScrollView {
-            LazyVStack(spacing: 2) {
-                TodoListHeader(
-                    done: viewModel.doneCount,
-                    total: viewModel.items.count,
-                    progress: viewModel.progress
+        List {
+            TodoListHeader(
+                done: viewModel.doneCount,
+                total: viewModel.items.count,
+                progress: viewModel.progress
+            )
+            .cardRow(top: 0, bottom: 10)
+
+            if viewModel.isComposing {
+                TaskComposer(
+                    title: $viewModel.newTitle,
+                    canAdd: viewModel.canAddItem,
+                    isFocused: $isFieldFocused,
+                    onSubmit: add
                 )
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
+                .cardRow()
+                .transition(.move(edge: .top).combined(with: .opacity))
+            }
 
-                if viewModel.isComposing {
-                    TaskComposer(
-                        title: $viewModel.newTitle,
-                        canAdd: viewModel.canAddItem,
-                        isFocused: $isFieldFocused,
-                        onSubmit: add
-                    )
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+            ForEach(viewModel.items) { item in
+                TodoCard(item: item) {
+                    withAnimation(.snappy) { viewModel.toggle(item) }
                 }
-
-                ForEach(viewModel.items) { item in
-                    SwipeActionsRow(isDone: item.isDone) {
-                        withAnimation(.snappy) { viewModel.toggle(item) }
-                    } onDelete: {
-                        withAnimation(.snappy) { viewModel.delete(item) }
-                    } content: {
-                        TodoCard(item: item) {
-                            withAnimation(.snappy) { viewModel.toggle(item) }
-                        }
-                    }
-                    .padding(.horizontal, 16)
-                }
+                .cardRow()
+            }
+            // Suppression native de List : balayer vers la gauche.
+            .onDelete { offsets in
+                withAnimation { viewModel.deleteItems(at: offsets) }
             }
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(Color.paper)
@@ -86,6 +82,15 @@ struct TodoListView: View {
         // Ajouter referme la saisie et fait réapparaître le bouton +.
         isFieldFocused = false
         withAnimation(.snappy) { viewModel.addItem() }
+    }
+}
+
+private extension View {
+    /// Ligne de liste sans fond ni séparateur, pour poser une carte sur le fond de l'écran.
+    func cardRow(top: CGFloat = 5, bottom: CGFloat = 5) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
     }
 }
 
