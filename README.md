@@ -15,5 +15,19 @@ Application iOS de gestion de tâches, écrite en SwiftUI.
 
 ## Structure
 
-- `Todo/` : code source de l'application (dossier synchronisé : tout fichier `.swift` ajouté ici est inclus automatiquement dans la cible).
-- `Todo.xcodeproj/` : configuration du projet Xcode.
+Architecture MVVM. `Todo/` et `TodoTests/` sont des dossiers synchronisés : tout fichier ajouté dans un de leurs sous-dossiers est inclus automatiquement dans la cible, sans modifier le projet.
+
+```
+Todo/
+├── App/            point d'entrée (TodoApp), création du ModelContainer
+├── Models/         modèles SwiftData (TodoItem)
+├── ViewModels/     logique de présentation, @Observable (TodoListViewModel)
+├── Views/          vues SwiftUI, sans logique métier (TodoListView)
+└── Resources/      Assets.xcassets
+TodoTests/          même découpage que Todo/
+├── Models/
+└── ViewModels/
+Todo.xcodeproj/     configuration du projet Xcode
+```
+
+Règles : une vue ne parle qu'à son ViewModel ; un ViewModel ne dépend pas de SwiftUI (hors `Observation`) ; chaque nouveau type va dans le dossier de sa couche, et son test dans le dossier miroir de `TodoTests/`.
