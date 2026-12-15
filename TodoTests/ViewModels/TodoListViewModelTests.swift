@@ -174,6 +174,17 @@ struct TodoListViewModelTests {
         #expect(viewModel.newTitle.isEmpty)
     }
 
+    @Test("addItem referme la saisie")
+    func addItemEndsComposing() throws {
+        viewModel.startComposing()
+        viewModel.newTitle = "Arroser les plantes"
+
+        viewModel.addItem()
+
+        #expect(viewModel.isComposing == false)
+        #expect(viewModel.items.map(\.title) == ["Arroser les plantes"])
+    }
+
     @Test("La saisie reste ouverte tant qu'un titre est en cours")
     func composingStaysOpenWithText() throws {
         viewModel.startComposing()

@@ -138,9 +138,9 @@ struct TodoListView: View {
             isFieldFocused = false
             return
         }
+        // Ajouter referme la saisie et fait réapparaître le bouton +.
+        isFieldFocused = false
         withAnimation(.snappy) { viewModel.addItem() }
-        // On garde le clavier ouvert pour enchaîner plusieurs tâches.
-        isFieldFocused = true
     }
 }
 
