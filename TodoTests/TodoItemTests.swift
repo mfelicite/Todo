@@ -11,11 +11,14 @@ import Testing
 @MainActor
 struct TodoItemTests {
 
-    /// Un conteneur SwiftData en mémoire, isolé pour chaque test.
-    private func makeContext() throws -> ModelContext {
+    // Conteneur SwiftData en mémoire, gardé en vie pendant tout le test.
+    // Swift Testing crée une nouvelle instance (donc une base vide) par test.
+    let container: ModelContainer
+    var context: ModelContext { container.mainContext }
+
+    init() throws {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: TodoItem.self, configurations: configuration)
-        return ModelContext(container)
+        container = try ModelContainer(for: TodoItem.self, configurations: configuration)
     }
 
     @Test("Valeurs par défaut de l'initialiseur")
@@ -51,7 +54,6 @@ struct TodoItemTests {
 
     @Test("Insertion puis lecture dans SwiftData")
     func insertAndFetch() throws {
-        let context = try makeContext()
         context.insert(TodoItem(title: "Appeler le garage"))
         try context.save()
 
@@ -63,7 +65,6 @@ struct TodoItemTests {
 
     @Test("Une modification de isDone est persistée")
     func persistDoneChange() throws {
-        let context = try makeContext()
         let item = TodoItem(title: "Arroser les plantes")
         context.insert(item)
         try context.save()
@@ -79,7 +80,6 @@ struct TodoItemTests {
 
     @Test("Suppression d'un élément")
     func deleteItem() throws {
-        let context = try makeContext()
         let keep = TodoItem(title: "Garder")
         let remove = TodoItem(title: "Supprimer")
         context.insert(keep)
@@ -95,7 +95,6 @@ struct TodoItemTests {
 
     @Test("Tri par date de création")
     func sortByCreationDate() throws {
-        let context = try makeContext()
         let base = Date(timeIntervalSince1970: 0)
         context.insert(TodoItem(title: "B", createdAt: base.addingTimeInterval(20)))
         context.insert(TodoItem(title: "A", createdAt: base.addingTimeInterval(10)))

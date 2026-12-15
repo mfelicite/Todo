@@ -11,15 +11,20 @@ import Testing
 @MainActor
 struct TodoListViewModelTests {
 
-    /// Le conteneur doit rester en vie pendant le test : on le renvoie avec le ViewModel.
-    private func makeSUT() throws -> (container: ModelContainer, viewModel: TodoListViewModel) {
+    // Le ViewModel n'utilise que `container.mainContext`, qui ne retient pas son
+    // conteneur : on garde donc le conteneur en propriété pour toute la durée du test.
+    // Swift Testing crée une nouvelle instance (donc une base vide) par test.
+    let container: ModelContainer
+    let viewModel: TodoListViewModel
+
+    init() throws {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: TodoItem.self, configurations: configuration)
-        return (container, TodoListViewModel(modelContext: container.mainContext))
+        container = try ModelContainer(for: TodoItem.self, configurations: configuration)
+        viewModel = TodoListViewModel(modelContext: container.mainContext)
     }
 
     /// Insère des tâches avec des dates explicites (évite les égalités de createdAt).
-    private func seed(_ titles: [String], in container: ModelContainer) throws {
+    private func seed(_ titles: [String]) throws {
         let base = Date(timeIntervalSince1970: 0)
         for (offset, title) in titles.enumerated() {
             container.mainContext.insert(
@@ -31,7 +36,6 @@ struct TodoListViewModelTests {
 
     @Test("La liste est vide au départ")
     func startsEmpty() throws {
-        let (_, viewModel) = try makeSUT()
         #expect(viewModel.items.isEmpty)
         #expect(viewModel.newTitle.isEmpty)
         #expect(viewModel.canAddItem == false)
@@ -45,14 +49,12 @@ struct TodoListViewModelTests {
         ("  Pain  ", true),
     ])
     func canAddItem(title: String, expected: Bool) throws {
-        let (_, viewModel) = try makeSUT()
         viewModel.newTitle = title
         #expect(viewModel.canAddItem == expected)
     }
 
     @Test("addItem insère le titre nettoyé et vide le champ")
     func addItemTrimsAndClears() throws {
-        let (_, viewModel) = try makeSUT()
         viewModel.newTitle = "  Acheter du pain \n"
         viewModel.addItem()
 
@@ -63,7 +65,6 @@ struct TodoListViewModelTests {
 
     @Test("addItem ne fait rien si le titre est vide")
     func addItemIgnoresBlankTitle() throws {
-        let (_, viewModel) = try makeSUT()
         viewModel.newTitle = "   "
         viewModel.addItem()
 
@@ -73,7 +74,6 @@ struct TodoListViewModelTests {
 
     @Test("addItem persiste dans SwiftData")
     func addItemPersists() throws {
-        let (container, viewModel) = try makeSUT()
         viewModel.newTitle = "Appeler le garage"
         viewModel.addItem()
 
@@ -83,8 +83,7 @@ struct TodoListViewModelTests {
 
     @Test("Les tâches sont triées de la plus récente à la plus ancienne")
     func itemsSortedNewestFirst() throws {
-        let (container, viewModel) = try makeSUT()
-        try seed(["Ancienne", "Moyenne", "Récente"], in: container)
+        try seed(["Ancienne", "Moyenne", "Récente"])
         viewModel.fetchItems()
 
         #expect(viewModel.items.map(\.title) == ["Récente", "Moyenne", "Ancienne"])
@@ -92,18 +91,15 @@ struct TodoListViewModelTests {
 
     @Test("Le ViewModel charge les tâches existantes à l'init")
     func initFetchesExistingItems() throws {
-        let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: TodoItem.self, configurations: configuration)
-        try seed(["Déjà là"], in: container)
+        try seed(["Déjà là"])
 
-        let viewModel = TodoListViewModel(modelContext: container.mainContext)
-        #expect(viewModel.items.map(\.title) == ["Déjà là"])
+        let freshViewModel = TodoListViewModel(modelContext: container.mainContext)
+        #expect(freshViewModel.items.map(\.title) == ["Déjà là"])
     }
 
     @Test("toggle alterne isDone et persiste")
     func toggleFlipsDone() throws {
-        let (container, viewModel) = try makeSUT()
-        try seed(["Lire"], in: container)
+        try seed(["Lire"])
         viewModel.fetchItems()
         let item = try #require(viewModel.items.first)
 
@@ -120,8 +116,7 @@ struct TodoListViewModelTests {
 
     @Test("deleteItems supprime aux positions de items")
     func deleteItemsAtOffsets() throws {
-        let (container, viewModel) = try makeSUT()
-        try seed(["A", "B", "C"], in: container)
+        try seed(["A", "B", "C"])
         viewModel.fetchItems()
         // Ordre affiché : C, B, A
 
@@ -134,8 +129,7 @@ struct TodoListViewModelTests {
 
     @Test("deleteItems ignore les indices hors bornes")
     func deleteItemsIgnoresOutOfBounds() throws {
-        let (container, viewModel) = try makeSUT()
-        try seed(["A", "B"], in: container)
+        try seed(["A", "B"])
         viewModel.fetchItems()
 
         viewModel.deleteItems(at: IndexSet([5]))
@@ -145,8 +139,7 @@ struct TodoListViewModelTests {
 
     @Test("delete supprime la tâche donnée")
     func deleteSingleItem() throws {
-        let (container, viewModel) = try makeSUT()
-        try seed(["Garder", "Supprimer"], in: container)
+        try seed(["Garder", "Supprimer"])
         viewModel.fetchItems()
         let target = try #require(viewModel.items.first { $0.title == "Supprimer" })
 
