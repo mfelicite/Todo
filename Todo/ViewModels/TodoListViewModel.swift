@@ -41,13 +41,14 @@ final class TodoListViewModel {
         fetchItems()
     }
 
-    /// Ajoute une tâche avec `newTitle` (espaces retirés), puis vide le champ.
-    /// Ne fait rien si le titre est vide.
+    /// Ajoute une tâche avec `newTitle` (espaces retirés), vide le champ
+    /// et referme la saisie. Ne fait rien si le titre est vide.
     func addItem() {
         let title = trimmedTitle
         guard !title.isEmpty else { return }
         modelContext.insert(TodoItem(title: title))
         newTitle = ""
+        isComposing = false
         saveAndRefresh()
     }
 
