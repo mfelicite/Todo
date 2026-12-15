@@ -16,28 +16,31 @@ struct TodoListView: View {
     @FocusState private var isFieldFocused: Bool
 
     var body: some View {
-        List {
-            header
-                .cardRow(top: 0, bottom: 10)
+        ScrollView {
+            LazyVStack(spacing: 2) {
+                header
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
 
-            if viewModel.isComposing {
-                composer
-                    .cardRow()
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-
-            ForEach(viewModel.items) { item in
-                TodoCard(item: item) {
-                    withAnimation(.snappy) { viewModel.toggle(item) }
+                if viewModel.isComposing {
+                    composer
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 4)
+                        .transition(.move(edge: .top).combined(with: .opacity))
                 }
-                .cardRow()
-            }
-            .onDelete { offsets in
-                withAnimation { viewModel.deleteItems(at: offsets) }
+
+                ForEach(viewModel.items) { item in
+                    SwipeToDeleteRow {
+                        withAnimation(.snappy) { viewModel.delete(item) }
+                    } content: {
+                        TodoCard(item: item) {
+                            withAnimation(.snappy) { viewModel.toggle(item) }
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .contentMargins(.bottom, 96, for: .scrollContent)
         .background(Color.paper)
@@ -231,6 +234,46 @@ private struct CheckBox: View {
     }
 }
 
+/// Ligne qui se balaie vers la gauche pour révéler un bouton Supprimer
+/// de la même forme que la carte (mêmes coins, même hauteur).
+/// Le balayage passe par un ScrollView horizontal : UIKit sépare lui-même
+/// le geste horizontal du défilement vertical de la liste.
+private struct SwipeToDeleteRow<Content: View>: View {
+    let onDelete: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 10) {
+                content
+                    .containerRelativeFrame(.horizontal)
+
+                Button(role: .destructive, action: onDelete) {
+                    VStack(spacing: 4) {
+                        Image(systemName: "trash")
+                            .font(.system(size: 18, weight: .semibold))
+                        Text("Supprimer")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(width: 92)
+                    .frame(maxHeight: .infinity)
+                    .background(Color.danger, in: .rect(cornerRadius: 18))
+                }
+                .buttonStyle(.plain)
+            }
+            // Toutes les cellules prennent la hauteur de la carte.
+            .fixedSize(horizontal: false, vertical: true)
+            // Laisse de la place à l'ombre de la carte, que le ScrollView rognerait.
+            .padding(.vertical, 4)
+            .scrollTargetLayout()
+        }
+        .scrollIndicators(.hidden)
+        .scrollTargetBehavior(.viewAligned)
+        .accessibilityAction(named: "Supprimer", onDelete)
+    }
+}
+
 private struct EmptyState: View {
     var body: some View {
         VStack(spacing: 10) {
@@ -265,15 +308,6 @@ private struct EmptyState: View {
                 }
         }
         .accessibilityHidden(true)
-    }
-}
-
-private extension View {
-    /// Ligne de liste sans fond ni séparateur, pour poser une carte sur le fond de l'écran.
-    func cardRow(top: CGFloat = 5, bottom: CGFloat = 5) -> some View {
-        listRowInsets(EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
     }
 }
 
