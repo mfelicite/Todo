@@ -19,8 +19,21 @@ final class TodoListViewModel {
     /// Texte du champ de saisie.
     var newTitle = ""
 
+    /// Vrai quand le champ de saisie est affiché en haut de la liste.
+    private(set) var isComposing = false
+
     var canAddItem: Bool {
         !trimmedTitle.isEmpty
+    }
+
+    /// Nombre de tâches terminées.
+    var doneCount: Int {
+        items.filter(\.isDone).count
+    }
+
+    /// Part des tâches terminées, de 0 à 1 (0 si la liste est vide).
+    var progress: Double {
+        items.isEmpty ? 0 : Double(doneCount) / Double(items.count)
     }
 
     init(modelContext: ModelContext) {
@@ -36,6 +49,19 @@ final class TodoListViewModel {
         modelContext.insert(TodoItem(title: title))
         newTitle = ""
         saveAndRefresh()
+    }
+
+    /// Affiche le champ de saisie.
+    func startComposing() {
+        isComposing = true
+    }
+
+    /// Masque le champ de saisie s'il ne contient rien d'utile,
+    /// pour ne jamais perdre un titre en cours de frappe.
+    func endComposingIfEmpty() {
+        guard trimmedTitle.isEmpty else { return }
+        newTitle = ""
+        isComposing = false
     }
 
     func toggle(_ item: TodoItem) {

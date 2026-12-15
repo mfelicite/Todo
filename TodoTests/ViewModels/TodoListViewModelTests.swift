@@ -147,4 +147,41 @@ struct TodoListViewModelTests {
 
         #expect(viewModel.items.map(\.title) == ["Garder"])
     }
+
+    @Test("doneCount et progress reflètent les tâches terminées")
+    func progressCountsDoneItems() throws {
+        #expect(viewModel.doneCount == 0)
+        #expect(viewModel.progress == 0)
+
+        try seed(["A", "B", "C", "D"])
+        viewModel.fetchItems()
+        viewModel.toggle(viewModel.items[0])
+
+        #expect(viewModel.doneCount == 1)
+        #expect(viewModel.progress == 0.25)
+    }
+
+    @Test("La saisie s'ouvre puis se referme si le champ est vide")
+    func composingOpensAndClosesWhenEmpty() throws {
+        #expect(viewModel.isComposing == false)
+
+        viewModel.startComposing()
+        #expect(viewModel.isComposing)
+
+        viewModel.newTitle = "   "
+        viewModel.endComposingIfEmpty()
+        #expect(viewModel.isComposing == false)
+        #expect(viewModel.newTitle.isEmpty)
+    }
+
+    @Test("La saisie reste ouverte tant qu'un titre est en cours")
+    func composingStaysOpenWithText() throws {
+        viewModel.startComposing()
+        viewModel.newTitle = "Arroser les plantes"
+
+        viewModel.endComposingIfEmpty()
+
+        #expect(viewModel.isComposing)
+        #expect(viewModel.newTitle == "Arroser les plantes")
+    }
 }
