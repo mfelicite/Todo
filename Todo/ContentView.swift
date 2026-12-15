@@ -9,10 +9,7 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @Environment(\.modelContext) private var modelContext
-    @Query(sort: \TodoItem.createdAt, order: .reverse) private var items: [TodoItem]
-
-    @State private var newTitle = ""
+    @Bindable var viewModel: TodoListViewModel
     @FocusState private var isFieldFocused: Bool
 
     var body: some View {
@@ -20,26 +17,30 @@ struct ContentView: View {
             List {
                 Section {
                     HStack {
-                        TextField("Nouvelle tâche", text: $newTitle)
+                        TextField("Nouvelle tâche", text: $viewModel.newTitle)
                             .focused($isFieldFocused)
                             .submitLabel(.done)
-                            .onSubmit(addItem)
-                        Button("Ajouter", systemImage: "plus.circle.fill", action: addItem)
+                            .onSubmit(add)
+                        Button("Ajouter", systemImage: "plus.circle.fill", action: add)
                             .labelStyle(.iconOnly)
-                            .disabled(trimmedTitle.isEmpty)
+                            .disabled(!viewModel.canAddItem)
                     }
                 }
 
                 Section {
-                    ForEach(items) { item in
-                        TodoRow(item: item)
+                    ForEach(viewModel.items) { item in
+                        TodoRow(item: item) {
+                            withAnimation { viewModel.toggle(item) }
+                        }
                     }
-                    .onDelete(perform: deleteItems)
+                    .onDelete { offsets in
+                        withAnimation { viewModel.deleteItems(at: offsets) }
+                    }
                 }
             }
             .navigationTitle("Tâches")
             .overlay {
-                if items.isEmpty {
+                if viewModel.items.isEmpty {
                     ContentUnavailableView(
                         "Aucune tâche",
                         systemImage: "checklist",
@@ -50,36 +51,18 @@ struct ContentView: View {
         }
     }
 
-    private var trimmedTitle: String {
-        newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private func addItem() {
-        let title = trimmedTitle
-        guard !title.isEmpty else { return }
-        withAnimation {
-            modelContext.insert(TodoItem(title: title))
-        }
-        newTitle = ""
+    private func add() {
+        withAnimation { viewModel.addItem() }
         isFieldFocused = true
-    }
-
-    private func deleteItems(at offsets: IndexSet) {
-        withAnimation {
-            for index in offsets {
-                modelContext.delete(items[index])
-            }
-        }
     }
 }
 
 private struct TodoRow: View {
-    @Bindable var item: TodoItem
+    let item: TodoItem
+    let onToggle: () -> Void
 
     var body: some View {
-        Button {
-            withAnimation { item.isDone.toggle() }
-        } label: {
+        Button(action: onToggle) {
             HStack {
                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(item.isDone ? Color.accentColor : Color.secondary)
@@ -95,6 +78,10 @@ private struct TodoRow: View {
 }
 
 #Preview {
-    ContentView()
-        .modelContainer(for: TodoItem.self, inMemory: true)
+    let container = try! ModelContainer(
+        for: TodoItem.self,
+        configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+    )
+    ContentView(viewModel: TodoListViewModel(modelContext: container.mainContext))
+        .modelContainer(container)
 }
